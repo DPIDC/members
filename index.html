@@ -287,7 +287,10 @@ footer small{color:#9fb0dd;font-size:12.5px}
 .lb-card::after{content:"";position:absolute;left:0;right:0;bottom:0;height:5px;background:linear-gradient(90deg,var(--red) 0 38%,#fff 38% 40%,var(--red) 40% 100%)}
 .lb-head{text-align:center;display:grid;justify-items:center;gap:4px;margin-bottom:20px}
 .lb-kicker{margin:0;font-size:12px;font-weight:600;letter-spacing:.16em;text-transform:uppercase;color:rgba(255,255,255,.78)}
-.lb-title{margin:0;font-family:var(--f-display);font-stretch:118%;font-weight:900;font-size:clamp(26px,7.4vw,64px);line-height:.98;letter-spacing:-.01em;text-transform:uppercase;white-space:nowrap}
+.lb-title{margin:0;font-family:var(--f-display);font-stretch:108%;font-weight:900;font-size:clamp(22px,8.4vw,56px);line-height:1.02;letter-spacing:0;text-transform:uppercase;white-space:nowrap;max-width:100%}
+.lb-title .d{display:block;font-size:1.7em;line-height:.95}
+.lb-title em{display:block}
+@media (min-width:900px){.lb-title{font-size:56px}.lb-title .d,.lb-title em{display:inline;font-size:1em}}
 .lb-title em{font-style:normal;color:transparent;-webkit-text-stroke:1.6px #fff}
 .lb-type{margin:8px 0 0;display:flex;align-items:center;gap:10px;font-family:var(--f-display);font-stretch:125%;font-weight:800;font-size:11px;letter-spacing:.3em;text-transform:uppercase;color:rgba(255,255,255,.82)}
 .lb-type i{width:5px;height:5px;border-radius:50%;background:var(--red);display:inline-block}
@@ -885,7 +888,7 @@ function lbRow(s,month){
     '<span class="tot num"><b>'+fmt1(s.total)+'</b><small>/ 100</small></span><a class="btn light sm" href="'+perfHref(s.id,month)+'">Details</a></div>';
 }
 function lbHead(month){
-  return '<div class="lb-head"><p class="lb-kicker">Where every member stands</p><h2 class="lb-title">DPDC <em>Leaderboard</em></h2>'+
+  return '<div class="lb-head"><p class="lb-kicker">Where every member stands</p><h2 class="lb-title"><span class="d">DPDC</span> <em>Leaderboard</em></h2>'+
     '<p class="lb-type"><span>Think</span><i></i><span>Speak</span><i></i><span>Inspire</span></p>'+(month?'<span class="lb-month">'+esc(fmtMonth(month))+'</span>':'')+'</div>';
 }
 function lbHome(ss){
