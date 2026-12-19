@@ -363,6 +363,7 @@ footer small{color:#9fb0dd;font-size:12.5px}
 .pf input:focus{outline:none;border-color:var(--blue);box-shadow:0 0 0 3px color-mix(in srgb,var(--blue) 22%,transparent)}
 .pf input[aria-invalid=true]{border-color:var(--danger);background:var(--danger-soft)}
 .pf.lock{align-content:end}
+.pr-duty{margin-top:8px;display:grid;gap:8px}.dchk{display:flex;align-items:center;gap:8px;font-size:13px;font-weight:600}.dchk input{width:20px;height:20px}.dfields{display:grid;grid-template-columns:110px minmax(0,1fr);gap:8px}.dfields[hidden]{display:none}.dfields .pf input[data-note]{font-size:16px}
 .pf.lock em{display:grid;place-items:center;height:44px;border:1.5px dashed var(--line);border-radius:10px;font-style:normal;font-weight:600;color:var(--muted);font-size:12px;text-align:center;padding:0 4px}
 .pr-out{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;font-size:13px;color:var(--muted);min-height:20px}
 .pr-total b{color:var(--ink);font-size:16px;margin-left:4px}
@@ -648,7 +649,7 @@ function scoreOf(id,m,month,ss){
   const locked=leadLocked(rec.cat); const ld=locked?null:numOrNull(rec.lead);
   if(!locked&&ld===null) return null;
   const a=attFor(id,m,month,ss);
-  return {id,month,att:a,con,sk,ld,locked,total:r1(a.pts+con+sk+(ld||0)),cat:rec.cat||catOf(m)};
+  return {id,month,att:a,con,sk,ld,locked,beh:numOrNull(rec.beh),duty:numOrNull(rec.duty),hasDuty:!!rec.hasDuty,note:rec.note||'',total:r1(a.pts+con+sk+(ld||0)),cat:rec.cat||catOf(m)};
 }
 function monthRanking(month,ss){
   const ranked=[],pending=[];
@@ -948,7 +949,7 @@ function vPerf(id,month){
     h+='<div class="card perf-score"><div class="perf-top"><div><p class="eyebrow" style="margin:0">'+esc(fmtMonth(month))+'</p><div class="perf-total num">'+fmt1(s.total)+'<small> / 100</small></div></div>'+
       '<div style="display:grid;gap:8px;justify-items:end"><span class="rankpill">Rank <b class="num">#'+rk.ranked.find(x=>x.id===id).rank+'</b> of '+rk.ranked.length+'</span><span class="chip"><span class="cat '+catOf(m)+'" style="width:20px;height:20px;font-size:11px;border-radius:6px">'+catOf(m)+'</span>Now in '+esc(CATNAME(catOf(m)))+'</span></div></div>'+
       pbar('Attendance',s.att.pts,W.att,s.att.came+' of '+s.att.held+' sessions attended · '+(s.att.held?pct(s.att.came,s.att.held):0)+'%')+
-      pbar('Conduct',s.con,W.con,'Follows club rules and behaves well')+
+      pbar('Conduct',s.con,W.con,s.beh!=null?('Behaviour '+fmt1(s.beh)+' / 10 · '+(s.hasDuty?'Duty work '+fmt1(s.duty)+' / 10':'No duty assigned (5 / 10)')):'Follows club rules and behaves well')+
       pbar('Debate skill',s.sk,W.skill,'')+
       (s.locked?'<div class="pbar locked"><span>Leadership</span><span>Unlocks at Category B</span></div>':pbar('Leadership',s.ld,W.lead,''))+
       '<p class="muted" style="margin:0;font-size:12.5px">Category rules: A needs 90+, B 75+, C 55+, below 55 is D. Category S is set by the Debate Secretary.</p></div>';
@@ -1015,6 +1016,7 @@ function vPromo(month){
     '<span class="chip">'+marked+' of '+ms.length+' marked</span></div>';
   h+='<div class="card rules"><div><b>Marks out of 100:</b> Attendance 30 (automatic) · Conduct 20 · Debate skill 30 · Leadership 20</div>'+
     '<div>Leadership starts from Category B. Category C and D members have no leadership marks (their total is out of 80).</div>'+
+    '<div><b>C and D conduct (20)</b> = Behaviour 0–10 + Duty work 0–10. With no duty assigned, duty work is a fixed 5, so nobody loses for not being given a task. Tick “Has duty” only when a secretary gave the member work: then give 0–10 (6+ good, below 5 poor) and write the reason.</div>'+
     '<div>Category: <b>A</b> 90+ · <b>B</b> 75+ · <b>C</b> 55+ · below 55 is <b>D</b>. Category S is set by hand. A D member moves up to C first, and a C member up to B first.</div>'+
     (held?'':'<div style="color:var(--danger)"><b>No sessions were recorded in this month,</b> so attendance counts as 0.</div>')+'</div>';
   h+='<div class="toolbar" style="margin-top:12px"><input type="search" id="p-filter" placeholder="Find a member" value="'+esc(S.pf||'')+'" aria-label="Find a member"></div>';
@@ -1026,8 +1028,11 @@ function vPromo(month){
     h+='<div class="prow" data-id="'+esc(m.id)+'" data-cat="'+esc(sc)+'" data-cur="'+c+'" data-att="'+a.pts+'" data-name="'+esc(norm(m.name+' '+(m.dept||'')))+'">'+
       '<div class="pr-top">'+avatar(m)+'<span class="meta"><span class="nm">'+esc(m.name||'Unnamed')+'</span><span class="sub"><span class="cat '+c+'">'+c+'</span>'+esc(m.dept||'')+'</span></span>'+
       '<span class="pr-att num"><b>'+fmt1(a.pts)+'</b><small>/ 30 · '+a.came+' of '+a.held+'</small></span></div>'+
-      '<div class="pr-in">'+promoInp('conduct','Conduct',W.con,v('conduct'))+promoInp('skill','Debate skill',W.skill,v('skill'))+
+      '<div class="pr-in">'+(leadLocked(sc)?promoInp('beh','Behaviour',10,v('beh')):promoInp('conduct','Conduct',W.con,v('conduct')))+promoInp('skill','Debate skill',W.skill,v('skill'))+
       (leadLocked(sc)?'<div class="pf lock"><span>Leadership</span><em>Unlocks at B</em></div>':promoInp('lead','Leadership',W.lead,v('lead')))+'</div>'+
+      (leadLocked(sc)?'<div class="pr-duty"><label class="dchk"><input type="checkbox" data-hasduty'+((rec&&rec.hasDuty)?' checked':'')+'> Has duty (a secretary gave work)</label>'+
+        '<div class="dfields"><label class="pf"><span>Duty work <small>/ 10</small></span><input type="text" inputmode="decimal" autocomplete="off" data-f="duty" data-max="10" value="'+esc(v('duty'))+'"></label>'+
+        '<label class="pf"><span>Reason / note <small>for the Debate Secretary</small></span><input type="text" autocomplete="off" data-note maxlength="200" value="'+esc((rec&&rec.note)||'')+'"></label></div></div>':'')+
       '<div class="pr-out"><span class="pr-total num">Total<b></b></span><span class="pr-sug"></span></div></div>';
   }
   h+='</div><div class="savebar"><span><b class="num" id="pmarked">'+marked+'</b> <span style="opacity:.8">saved</span></span><span style="display:flex;gap:8px;flex-wrap:wrap"><button type="button" class="btn light sm" id="applyCats">Apply promotions</button><button class="btn red sm" type="submit" id="pSave">Save marks</button></span></div></form>';
@@ -1203,20 +1208,25 @@ function printMonthAll(month){
 }
 
 function promoCalc(row){
-  const c=row.dataset.cat, vals={}; let bad=false, filled=0; const req=leadLocked(c)?2:3;
+  const c=row.dataset.cat, vals={}; let bad=false, filled=0; const locked=leadLocked(c);
+  const hd=row.querySelector('[data-hasduty]'), hasDuty=!!(hd&&hd.checked);
+  const req=locked?(hasDuty?3:2):3;
   row.querySelectorAll('input[data-f]').forEach(i=>{
     i.removeAttribute('aria-invalid');
+    if(i.dataset.f==='duty'&&!hasDuty) return;
     const t=bn2en(i.value).trim(); if(t==='') return;
     const n=Number(t);
     if(!/^\d+(\.\d+)?$/.test(t)||n>Number(i.dataset.max)){bad=true;i.setAttribute('aria-invalid','true');return;}
     vals[i.dataset.f]=n; filled++;
   });
-  return {vals,bad,filled,req,complete:!bad&&filled===req,empty:!bad&&filled===0};
+  if(locked&&vals.beh!==undefined) vals.conduct=vals.beh+(hasDuty?(vals.duty!==undefined?vals.duty:0):5);
+  return {vals,bad,filled,req,hasDuty,locked,complete:!bad&&filled===req,empty:!bad&&filled===0};
 }
 function promoUpdateRow(row){
   const r=promoCalc(row), tot=row.querySelector('.pr-total b'), sg=row.querySelector('.pr-sug');
   const cur=row.dataset.cur;
   sg.className='pr-sug'; sg.textContent='';
+  const dd=row.querySelector('.dfields'); if(dd) dd.hidden=!r.hasDuty;
   if(r.complete){
     const t=r1(Number(row.dataset.att)+r.vals.conduct+r.vals.skill+(r.vals.lead||0));
     tot.textContent=fmt1(t)+' / 100';
@@ -1243,7 +1253,8 @@ function bindPromo(month){
       row.classList.remove('bad');
       if(r.empty){ if(old){const sc={...m.scores};delete sc[month];writes.push([row.dataset.id,{scores:sc}]);} continue; }
       const sc0=row.dataset.cat, rec={conduct:r.vals.conduct,skill:r.vals.skill,lead:leadLocked(sc0)?null:r.vals.lead,cat:sc0};
-      if(old&&numOrNull(old.conduct)===rec.conduct&&numOrNull(old.skill)===rec.skill&&numOrNull(old.lead)===rec.lead) continue;
+      if(r.locked){ const nt=row.querySelector('[data-note]'); rec.beh=r.vals.beh; rec.hasDuty=r.hasDuty; rec.duty=r.hasDuty?r.vals.duty:null; rec.note=r.hasDuty&&nt?nt.value.trim().slice(0,200):''; }
+      if(old&&numOrNull(old.conduct)===rec.conduct&&numOrNull(old.skill)===rec.skill&&numOrNull(old.lead)===rec.lead&&numOrNull(old.beh)===numOrNull(rec.beh)&&!!old.hasDuty===!!rec.hasDuty&&numOrNull(old.duty)===numOrNull(rec.duty)&&(old.note||'')===(rec.note||'')&&old.cat===rec.cat) continue;
       writes.push([row.dataset.id,{scores:{...(m.scores||{}),[month]:rec}}]);
     }
     if(bad){toast(bad+' row'+(bad===1?'':'s')+' need fixing: fill every mark, within its limit.',true);if(firstBad)firstBad.scrollIntoView({block:'center',behavior:'smooth'});return;}
