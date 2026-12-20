@@ -1042,12 +1042,12 @@ function vPromo(month){
   h+='<form id="pform" data-live="0" novalidate><div class="card" style="padding:4px 0">';
   for(const m of ms){
     const rec=m.scores&&m.scores[month]; const c=catOf(m); const sc=(rec&&rec.cat)?rec.cat:c; const a=attFor(m.id,m,month,ss);
-    const v=k=>(rec&&rec[k]!=null)?String(rec[k]):''; const pl=leadLocked(sc)?null:panelLead(m,month);
-    h+='<div class="prow"'+(pl!==null?' data-panellead="'+pl+'"':'')+' data-id="'+esc(m.id)+'" data-cat="'+esc(sc)+'" data-cur="'+c+'" data-att="'+a.pts+'" data-name="'+esc(norm(m.name+' '+(m.dept||'')))+'">'+
+    const v=k=>(rec&&rec[k]!=null)?String(rec[k]):''; const pl=leadLocked(sc)?null:panelLead(m,month); const pend=!leadLocked(sc)&&pl===null&&!!panelOf(m);
+    h+='<div class="prow"'+(pl!==null?' data-panellead="'+pl+'"':'')+(pend?' data-panelpend="1"':'')+' data-id="'+esc(m.id)+'" data-cat="'+esc(sc)+'" data-cur="'+c+'" data-att="'+a.pts+'" data-name="'+esc(norm(m.name+' '+(m.dept||'')))+'">'+
       '<div class="pr-top">'+avatar(m)+'<span class="meta"><span class="nm">'+esc(m.name||'Unnamed')+'</span><span class="sub"><span class="cat '+c+'">'+c+'</span>'+esc(m.dept||'')+'</span></span>'+
       '<span class="pr-att num"><b>'+fmt1(a.pts)+'</b><small>/ 30 · '+(a.none?'no session':a.came+' of '+a.held)+'</small></span></div>'+
       '<div class="pr-in">'+(leadLocked(sc)?promoInp('beh','Behaviour',10,v('beh')):promoInp('conduct','Conduct',W.con,v('conduct')))+promoInp('skill','Debate skill',W.skill,v('skill'))+
-      (leadLocked(sc)?'<div class="pf lock"><span>Leadership</span><em>Unlocks at B</em></div>':(pl!==null?'<div class="pf lock"><span>Leadership</span><em>From panel marks: '+fmt1(pl)+' / 20</em></div>':promoInp('lead','Leadership',W.lead,v('lead'))))+'</div>'+
+      (leadLocked(sc)?'<div class="pf lock"><span>Leadership</span><em>Unlocks at B</em></div>':(pl!==null?'<div class="pf lock"><span>Leadership</span><em>From panel marks: '+fmt1(pl)+' / 20</em></div>':(pend?'<div class="pf lock"><span>Leadership</span><em><a href="#panelmgr@'+month+'">Enter in Panel marks</a></em></div>':promoInp('lead','Leadership',W.lead,v('lead')))))+'</div>'+
       (leadLocked(sc)?'<div class="pr-duty"><label class="dchk"><input type="checkbox" data-hasduty'+((rec&&rec.hasDuty)?' checked':'')+'> Has duty (a secretary gave work)</label>'+
         '<div class="dfields"><label class="pf"><span>Duty work <small>/ 10</small></span><input type="text" inputmode="decimal" autocomplete="off" data-f="duty" data-max="10" value="'+esc(v('duty'))+'"></label>'+
         '<label class="pf"><span>Reason / note <small>for the Debate Secretary</small></span><input type="text" autocomplete="off" data-note maxlength="200" value="'+esc((rec&&rec.note)||'')+'"></label></div></div>':'')+
@@ -1077,28 +1077,28 @@ function vPanelMgr(month){
   const cur=monthKey(todayStr()); month=month||cur;
   const ms=membersArr().sort(byName), pm=ms.filter(m=>panelOf(m));
   let h='<section class="wrap section" style="max-width:820px"><a class="back" href="#panel">'+ICON.back+'Panel</a>';
-  h+='<div class="sec-head"><div><p class="eyebrow">Editors only</p><h2>Panel &amp; panel marks</h2></div></div>';
+  h+='<div class="sec-head"><div><p class="eyebrow">Editors only</p><h2>Panel marks</h2></div></div>';
   h+='<div class="card rules"><div><b>Panel marks are visible only to editors.</b> For members in category C or D they stay here and never touch the main ranking. For a panel member in B or A (for example the President or Debate Secretary) the 20 panel marks become their Leadership marks in the main ranking automatically.</div>'+
     '<div><b>Secretary level:</b> Leadership 10 + Work 10 = 20. <b>Sub-panel:</b> Work 15 + Leadership 5 = 20. Write the reason for every mark.</div></div>';
-  h+='<h3 class="pn-h">1. Who is on the panel</h3><div class="toolbar"><input type="search" id="pm-filter" placeholder="Find a member" aria-label="Find a member"></div>';
-  h+='<form id="psetup" data-live="0" novalidate><div class="card" style="padding:4px 0">'+ms.map(m=>{
+  h+='<div class="mnav"><a class="btn ghost sm" href="#panelmgr@'+prevMonthKey(month)+'" aria-label="Previous month">'+ICON.back+'</a><span class="mlabel">'+esc(fmtMonth(month))+'</span>'+
+    (month<cur?'<a class="btn ghost sm" href="#panelmgr@'+nextMonthKey(month)+'" aria-label="Next month" style="transform:scaleX(-1)">'+ICON.back+'</a>':'<span style="width:44px"></span>')+'</div>';
+  if(!pm.length) h+='<div class="card state"><b>No panel members yet.</b>Choose who is on the panel in the section below, then their marks appear here.</div>';
+  else h+='<form id="pmarks" data-live="0" novalidate><div class="card" style="padding:4px 0">'+pm.map(m=>{
+    const p=panelOf(m), rec=m.pscores&&m.pscores[month], f=PFIELDS[p], v=k=>(rec&&rec[k]!=null)?String(rec[k]):'';
+    const tot=rec?r1((Number(rec.lead)||0)+(Number(rec.work)||0)):null;
+    return '<div class="prow" data-id="'+esc(m.id)+'" data-p="'+p+'"><div class="pr-top">'+avatar(m)+'<span class="meta"><span class="nm">'+esc(m.name||'Unnamed')+'</span><span class="sub">'+(p==='sec'?'Secretary level':'Sub-panel')+(m.post?' · '+esc(m.post):'')+' · Category '+catOf(m)+'</span></span><span class="pr-att num"><b class="pm-tot">'+(tot===null?'–':fmt1(tot))+'</b><small>/ 20</small></span></div>'+
+      '<div class="pr-in" style="grid-template-columns:repeat(2,minmax(0,1fr))">'+f.map(x=>promoInp(x[0],x[1],x[2],v(x[0]))).join('')+'</div>'+
+      '<label class="pf" style="margin-top:8px"><span>Reason / note <small>why these marks</small></span><input type="text" data-note maxlength="300" autocomplete="off" value="'+esc((rec&&rec.note)||'')+'"></label></div>';}).join('')+'</div>'+
+    '<div class="savebar"><span></span><button class="btn red sm" type="submit" id="pmSave">Save panel marks</button></div></form>';
+  h+='<details class="card" style="margin-top:18px;padding:12px 16px"'+(pm.length?'':' open')+'><summary style="font-weight:800;cursor:pointer">Change who is on the panel</summary>'+
+    '<div class="toolbar" style="margin-top:10px"><input type="search" id="pm-filter" placeholder="Find a member" aria-label="Find a member"></div>'+
+    '<form id="psetup" data-live="0" novalidate><div style="padding:4px 0">'+ms.map(m=>{
     const p=panelOf(m);
     return '<div class="pm-set" data-id="'+esc(m.id)+'" data-name="'+esc(norm(m.name+' '+(m.dept||'')))+'">'+avatar(m)+'<span class="meta"><span class="nm">'+esc(m.name||'Unnamed')+'</span><span class="sub"><span class="cat '+catOf(m)+'">'+catOf(m)+'</span></span></span>'+
       '<select data-panel aria-label="Panel role"><option value=""'+(p===''?' selected':'')+'>Not on panel</option><option value="sec"'+(p==='sec'?' selected':'')+'>Secretary level</option><option value="sub"'+(p==='sub'?' selected':'')+'>Sub-panel</option></select>'+
       '<input type="text" data-post maxlength="60" placeholder="Post, e.g. Media Secretary" value="'+esc(m.post||'')+'"></div>';}).join('')+'</div>'+
-    '<div class="savebar"><span></span><button class="btn red sm" type="submit" id="psSave">Save panel</button></div></form>';
-  h+='<h3 class="pn-h" style="margin-top:22px">2. Monthly panel marks</h3>';
-  h+='<div class="mnav"><a class="btn ghost sm" href="#panelmgr@'+prevMonthKey(month)+'" aria-label="Previous month">'+ICON.back+'</a><span class="mlabel">'+esc(fmtMonth(month))+'</span>'+
-    (month<cur?'<a class="btn ghost sm" href="#panelmgr@'+nextMonthKey(month)+'" aria-label="Next month" style="transform:scaleX(-1)">'+ICON.back+'</a>':'<span style="width:44px"></span>')+'</div>';
-  if(!pm.length) return h+'<div class="card state"><b>No panel members yet.</b>Set the panel above first, then marks appear here.</div></section>';
-  h+='<form id="pmarks" data-live="0" novalidate><div class="card" style="padding:4px 0">'+pm.map(m=>{
-    const p=panelOf(m), rec=m.pscores&&m.pscores[month], f=PFIELDS[p], v=k=>(rec&&rec[k]!=null)?String(rec[k]):'';
-    const tot=rec?r1((Number(rec.lead)||0)+(Number(rec.work)||0)):null;
-    return '<div class="prow" data-id="'+esc(m.id)+'" data-p="'+p+'"><div class="pr-top">'+avatar(m)+'<span class="meta"><span class="nm">'+esc(m.name||'Unnamed')+'</span><span class="sub">'+(p==='sec'?'Secretary level':'Sub-panel')+(m.post?' · '+esc(m.post):'')+'</span></span><span class="pr-att num"><b class="pm-tot">'+(tot===null?'–':fmt1(tot))+'</b><small>/ 20</small></span></div>'+
-      '<div class="pr-in" style="grid-template-columns:repeat(2,minmax(0,1fr))">'+f.map(x=>promoInp(x[0],x[1],x[2],v(x[0]))).join('')+'</div>'+
-      '<label class="pf" style="margin-top:8px"><span>Reason / note <small>why these marks</small></span><input type="text" data-note maxlength="300" autocomplete="off" value="'+esc((rec&&rec.note)||'')+'"></label></div>';}).join('')+'</div>'+
-    '<div class="savebar"><span></span><button class="btn red sm" type="submit" id="pmSave">Save panel marks</button></div></form></section>';
-  return h;
+    '<div class="savebar"><span></span><button class="btn red sm" type="submit" id="psSave">Save panel</button></div></form></details>';
+  return h+'</section>';
 }
 function bindPanelMgr(month){
   const flt=$('#pm-filter'), sRows=[...document.querySelectorAll('#psetup .pm-set')];
@@ -1315,7 +1315,7 @@ function printMonthAll(month){
 function promoCalc(row){
   const c=row.dataset.cat, vals={}; let bad=false, filled=0; const locked=leadLocked(c);
   const hd=row.querySelector('[data-hasduty]'), hasDuty=!!(hd&&hd.checked);
-  const pl=row.dataset.panellead; const req=locked?(hasDuty?3:2):(pl!==undefined?2:3);
+  const pl=row.dataset.panellead, pend=row.dataset.panelpend!==undefined; const req=locked?(hasDuty?3:2):((pl!==undefined||pend)?2:3);
   row.querySelectorAll('input[data-f]').forEach(i=>{
     i.removeAttribute('aria-invalid');
     if(i.dataset.f==='duty'&&!hasDuty) return;
@@ -1326,14 +1326,15 @@ function promoCalc(row){
   });
   if(pl!==undefined&&!locked) vals.lead=Number(pl);
   if(locked&&vals.beh!==undefined) vals.conduct=vals.beh+(hasDuty?(vals.duty!==undefined?vals.duty:0):5);
-  return {vals,bad,filled,req,hasDuty,locked,complete:!bad&&filled===req,empty:!bad&&filled===0};
+  return {vals,bad,filled,req,hasDuty,locked,pend,complete:!bad&&filled===req,empty:!bad&&filled===0};
 }
 function promoUpdateRow(row){
   const r=promoCalc(row), tot=row.querySelector('.pr-total b'), sg=row.querySelector('.pr-sug');
   const cur=row.dataset.cur;
   sg.className='pr-sug'; sg.textContent='';
   const dd=row.querySelector('.dfields'); if(dd) dd.hidden=!r.hasDuty;
-  if(r.complete){
+  if(r.complete&&r.pend){ tot.textContent=''; sg.textContent='Total appears after Panel marks are entered'; }
+  else if(r.complete){
     const t=r1(Number(row.dataset.att)+r.vals.conduct+r.vals.skill+(r.vals.lead||0));
     tot.textContent=fmt1(t)+' / 100';
     const k=suggestCat(cur,t);
@@ -1358,7 +1359,7 @@ function bindPromo(month){
       if(r.bad||(!r.empty&&!r.complete)){bad++;row.classList.add('bad');if(!firstBad)firstBad=row;continue;}
       row.classList.remove('bad');
       if(r.empty){ if(old){const sc={...m.scores};delete sc[month];writes.push([row.dataset.id,{scores:sc}]);} continue; }
-      const sc0=row.dataset.cat, rec={conduct:r.vals.conduct,skill:r.vals.skill,lead:leadLocked(sc0)?null:r.vals.lead,cat:sc0};
+      const sc0=row.dataset.cat, rec={conduct:r.vals.conduct,skill:r.vals.skill,lead:(leadLocked(sc0)||r.vals.lead===undefined)?null:r.vals.lead,cat:sc0};
       if(r.locked){ const nt=row.querySelector('[data-note]'); rec.beh=r.vals.beh; rec.hasDuty=r.hasDuty; rec.duty=r.hasDuty?r.vals.duty:null; rec.note=r.hasDuty&&nt?nt.value.trim().slice(0,200):''; }
       if(old&&numOrNull(old.conduct)===rec.conduct&&numOrNull(old.skill)===rec.skill&&numOrNull(old.lead)===rec.lead&&numOrNull(old.beh)===numOrNull(rec.beh)&&!!old.hasDuty===!!rec.hasDuty&&numOrNull(old.duty)===numOrNull(rec.duty)&&(old.note||'')===(rec.note||'')&&old.cat===rec.cat) continue;
       writes.push([row.dataset.id,{scores:{...(m.scores||{}),[month]:rec}}]);
