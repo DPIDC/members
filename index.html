@@ -111,7 +111,7 @@ main{min-height:60vh}
 .cat.S{background:var(--cat-S)}.cat.A{background:var(--cat-A)}.cat.B{background:var(--cat-B)}.cat.C{background:var(--cat-C)}.cat.D{background:var(--cat-D)}
 .av{width:44px;height:44px;border-radius:50%;flex:none;display:grid;place-items:center;font-weight:700;font-size:15px;color:var(--on-cat);overflow:hidden;position:relative;background:var(--cat-D)}
 .av img{width:100%;height:100%;object-fit:cover}
-.av.S{background:var(--cat-S)}.av.A{background:var(--cat-A)}.av.B{background:var(--cat-B)}.av.C{background:var(--cat-C)}.av.D{background:var(--cat-D)}
+.av.adv{background:linear-gradient(135deg,#7a5c12,#c9a227)}.cat.adv{background:#a8801c;color:#fff}.av.S{background:var(--cat-S)}.av.A{background:var(--cat-A)}.av.B{background:var(--cat-B)}.av.C{background:var(--cat-C)}.av.D{background:var(--cat-D)}
 
 /* ---------- hero ---------- */
 .hero{background:radial-gradient(120% 140% at 85% 20%,var(--hero-a),var(--hero-b));color:var(--on-hero);position:relative;overflow:hidden}
@@ -431,6 +431,7 @@ table.months.tight th:first-child,table.months.tight td:first-child{padding-left
       <a href="#leaderboard" data-nav="board">Leaderboard</a>
       <a href="#reports" data-nav="reports">Reports</a>
       <a href="#panel" data-nav="panel">DPDC Panel</a>
+      <a href="#advisors" data-nav="advisors">Advisors &amp; Mentors</a>
       <a href="#promo" data-nav="promo" id="navPromo" hidden>Promotion</a>
       <a href="#add" data-nav="add">Add member</a>
     </nav>
@@ -618,6 +619,8 @@ const ICON = {
   edit:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/></svg>'
 };
 
+S.advisors=S.advisors||new Map();
+function advisorsArr(){return [...S.advisors].map(([id,m])=>({id,...m}));}
 function membersArr(){return [...S.members].map(([id,m])=>({id,...m}));}
 function byName(a,b){return String(a.name||'').localeCompare(String(b.name||''),undefined,{sensitivity:'base'});}
 function sessionsArr(){return [...S.sessions].map(([id,s])=>({id,date:s.date||id,motion:s.motion||'',present:Array.isArray(s.present)?s.present:[]})).sort((a,b)=>b.date.localeCompare(a.date));}
@@ -710,6 +713,9 @@ function route(){
   if(h==='panelmgr'||(m=h.match(/^panelmgr@(\d{4}-\d{2})$/))) return {v:'panelmgr',month:m?m[1]:''};
   if(h==='promo'||(m=h.match(/^promo@(\d{4}-\d{2})$/))) return {v:'promo',month:m?m[1]:''};
   if((m=h.match(/^perf-([A-Za-z0-9_-]+)(?:@(\d{4}-\d{2}))?$/))) return {v:'perf',id:m[1],month:m[2]||''};
+  if(h==='advisors') return {v:'advisors'};
+  if(h==='advisor-add') return {v:'advform',id:null};
+  if((m=h.match(/^advisor-edit-([A-Za-z0-9_-]+)$/))) return {v:'advform',id:m[1]};
   if(h==='add') return {v:'add'};
   if((m=h.match(/^member-([A-Za-z0-9_-]+)$/))) return {v:'member',id:m[1]};
   if((m=h.match(/^edit-([A-Za-z0-9_-]+)$/))) return {v:'edit',id:m[1]};
@@ -733,16 +739,18 @@ function render(force){
   const r=route();
   document.querySelectorAll('[data-nav]').forEach(a=>{
     const n=a.getAttribute('data-nav');
-    const on=(n===r.v)||(n==='board'&&(r.v==='board'||r.v==='perf'))||(n==='panel'&&r.v==='panelmgr')||(n==='members'&&(r.v==='member'||r.v==='edit'))||(n==='attendance'&&r.v==='session');
+    const on=(n===r.v)||(n==='board'&&(r.v==='board'||r.v==='perf'))||(n==='panel'&&r.v==='panelmgr')||(n==='members'&&(r.v==='member'||r.v==='edit'))||(n==='attendance'&&r.v==='session')||(n==='advisors'&&r.v==='advform');
     if(on) a.setAttribute('aria-current','page'); else a.removeAttribute('aria-current');
   });
   const pn=document.getElementById('navPromo'); if(pn) pn.hidden=!S.canWrite;
   // keep in-progress forms intact when live data arrives
-  if(!force && (r.v==='add'||r.v==='edit'||r.v==='session'||r.v==='promo'||r.v==='panelmgr') && document.querySelector('#view form[data-live="0"]')) { return; }
+  if(!force && (r.v==='add'||r.v==='edit'||r.v==='advform'||r.v==='session'||r.v==='promo'||r.v==='panelmgr') && document.querySelector('#view form[data-live="0"]')) { return; }
   const view=$('#view');
   let html='';
   if(r.v==='home') html=vHome();
   else if(r.v==='members') html=vMembers(r.cat);
+  else if(r.v==='advisors') html=vAdvisors();
+  else if(r.v==='advform') html=vAdvForm(r.id);
   else if(r.v==='add') html=vForm(null);
   else if(r.v==='member') html=vMember(r.id);
   else if(r.v==='edit') html=vForm(r.id);
@@ -811,7 +819,7 @@ function vHome(){
     '</div></div>';
   const gate=dataGate(); if(gate) return h+gate;
   h+=lbHome(ss);
-  h+='<section class="wrap section"><div class="sec-head"><div><p class="eyebrow">Categories</p><h2>Browse by category</h2></div><a class="btn ghost sm" href="#members">See all members</a></div><div class="cats">';
+  h+='<section class="wrap section"><div class="sec-head"><div><p class="eyebrow">Categories</p><h2>Browse by category</h2></div><span style="display:flex;gap:8px;flex-wrap:wrap"><a class="btn ghost sm" href="#advisors">Advisors &amp; Mentors</a><a class="btn ghost sm" href="#members">See all members</a></span></div><div class="cats">';
   for(const c of CATS){
     const list=ms.filter(m=>catOf(m)===c.k).sort(byName);
     h+='<a class="card catcard '+c.k+'" href="#cat-'+c.k+'"><span class="big">'+c.k+'</span>'+
@@ -841,11 +849,100 @@ function memberRow(m,sessions){
     '<span class="right"><span class="att num"><b>'+mo.came+'/'+mo.held+'</b>this month</span><span class="cat '+catOf(m)+'">'+catOf(m)+'</span><a class="btn ghost sm" href="#perf-'+esc(m.id)+'">Details</a></span></div>';
 }
 
+function advAvatar(m){
+  const u=photoUrl(m);
+  return '<span class="av adv" data-ini="'+esc(initials(m.name))+'">'+(u?'<img class="ph" alt="" loading="lazy" src="'+esc(u)+'">':esc(initials(m.name)))+'</span>';
+}
+function vAdvisors(){
+  const gate=dataGate();
+  let h='<section class="wrap section" style="max-width:820px"><div class="sec-head"><div><p class="eyebrow">Guidance</p><h2>Advisors &amp; Mentors</h2></div>'+(S.canWrite?'<a class="btn primary sm" href="#advisor-add">'+ICON.plus+'Add advisor / mentor</a>':'')+'</div>';
+  h+='<p class="muted" style="margin:0 0 14px;font-size:13.5px">They guide the club. They are not part of the member categories, attendance, marks or leaderboard.</p>';
+  if(gate) return h+'</section>'+gate;
+  const all=advisorsArr().sort(byName);
+  const groups=[['Advisor','Advisors'],['Mentor','Mentors']];
+  let any=false;
+  for(const [k,t] of groups){
+    const list=all.filter(a=>(a.advRole==='Mentor'?'Mentor':'Advisor')===k);
+    if(!list.length) continue; any=true;
+    h+='<div class="group"><div class="group-head"><span class="cat adv">'+k[0]+'</span><h3>'+t+'</h3><span class="num">'+list.length+'</span></div><div class="card list">'+
+      list.map(a=>'<div class="row"><span class="rowmain" style="display:flex;align-items:center;gap:12px;min-width:0;flex:1">'+advAvatar(a)+'<span class="meta"><span class="nm">'+esc(a.name||'Unnamed')+'</span><span class="sub">'+(a.designation?esc(a.designation):'<span>No designation</span>')+'</span></span></span>'+
+        (S.canWrite?'<span class="right"><a class="btn ghost sm" href="#advisor-edit-'+esc(a.id)+'">Edit</a></span>':'')+'</div>').join('')+'</div></div>';
+  }
+  if(!any) h+='<div class="card state"><b>No advisors or mentors yet.</b>'+(S.canWrite?'Use “Add advisor / mentor” to add the first one.':'They will appear here once the club adds them.')+'</div>';
+  return h+'</section>';
+}
+function vAdvForm(id){
+  const gate=dataGate(); if(gate) return gate;
+  if(!S.canWrite) return '<div class="wrap section"><div class="card state"><b>Only club editors can change this list.</b>Ask the Debate Secretary for edit access.</div></div>';
+  let m=null;
+  if(id){ const raw=S.advisors.get(id); if(!raw) return '<div class="wrap section"><a class="back" href="#advisors">'+ICON.back+'Advisors &amp; Mentors</a><div class="card state"><b>This person isn’t in the list.</b></div></div>'; m={id,...raw}; }
+  if(!S.draft){ S.draft=m?{name:m.name||'',advRole:m.advRole==='Mentor'?'Mentor':'Advisor',designation:m.designation||'',photo:m.photo||null,photoBlob:null,photoPreview:''}:{name:'',advRole:'Advisor',designation:'',photo:null,photoBlob:null,photoPreview:''}; }
+  const d=S.draft;
+  const prev=d.photoPreview?'<span class="av adv"><img alt="" src="'+esc(d.photoPreview)+'"></span>':advAvatar({name:d.name||'?',photo:d.photo});
+  let h='<section class="wrap section" style="max-width:760px"><a class="back" href="#advisors">'+ICON.back+'Advisors &amp; Mentors</a>';
+  h+='<div class="sec-head"><div><p class="eyebrow">'+(id?'Edit':'New')+'</p><h2>'+(id?esc(m.name||'Advisor'):'Add advisor / mentor')+'</h2></div></div>';
+  h+='<form class="card" id="aform" data-live="0" novalidate><div class="form">'+
+    '<div class="photo-pick" id="photoPick">'+prev+'<div style="display:grid;gap:6px"><span class="lbl" style="font-weight:700;font-size:13.5px">Photo</span>'+
+    (S.assets?'<div style="display:flex;gap:8px;flex-wrap:wrap"><label class="btn ghost sm" for="a-photo" style="cursor:pointer">'+(d.photo||d.photoPreview?'Change photo':'Upload photo')+'</label></div><input id="a-photo" type="file" accept="image/*" hidden>':'<span class="hint">Photo upload is not available.</span>')+
+    '</div></div>'+
+    '<div class="field"><label for="a-name">Full name</label><input id="a-name" type="text" required value="'+esc(d.name)+'" placeholder="e.g. Md. Example Name" autocomplete="off"></div>'+
+    '<div class="field"><span class="lbl">Type</span><div class="seg" role="radiogroup" aria-label="Type">'+['Advisor','Mentor'].map(k=>'<label><input type="radio" name="advrole" value="'+k+'"'+(d.advRole===k?' checked':'')+'><span><b>'+k+'</b></span></label>').join('')+'</div></div>'+
+    '<div class="field"><label for="a-des">Designation</label><input id="a-des" type="text" value="'+esc(d.designation)+'" placeholder="e.g. Head of CST Department" autocomplete="off"></div>'+
+    '</div><div class="form-actions"><a class="btn ghost" href="#advisors">Cancel</a><button class="btn primary" type="submit" id="saveBtn"'+(S.busy?' disabled':'')+'>'+(id?'Save changes':'Add')+'</button></div></form>';
+  if(id){
+    h+='<div class="card danger-zone" id="dz">'+(S.confirmRemove?
+      '<div class="confirm"><p style="margin:0"><b>Remove '+esc(m.name)+' from this list?</b> This does not affect any club member, attendance or marks.</p><div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn ghost sm" type="button" id="rmCancel">Keep</button><button class="btn danger sm" type="button" id="rmYes">Yes, remove</button></div></div>'
+      :'<p>Remove this person from the list.</p><button class="btn danger sm" type="button" id="rmAsk">Remove</button>')+'</div>';
+  }
+  return h+'</section>';
+}
+function readAdvForm(){
+  const d=S.draft; if(!d) return;
+  const g=i=>{const el=document.getElementById(i);return el?el.value:'';};
+  d.name=g('a-name'); d.designation=g('a-des');
+  const c=document.querySelector('input[name=advrole]:checked'); if(c) d.advRole=c.value;
+}
+function bindAdvForm(id){
+  const f=$('#aform'); if(!f) return;
+  f.addEventListener('input',readAdvForm); f.addEventListener('change',readAdvForm);
+  const fp=$('#a-photo');
+  if(fp) fp.addEventListener('change',async()=>{
+    const file=fp.files&&fp.files[0]; if(!file) return;
+    readAdvForm();
+    try{ const blob=await shrinkImage(file); S.draft.photoBlob=blob; if(S.draft.photoPreview) URL.revokeObjectURL(S.draft.photoPreview); S.draft.photoPreview=URL.createObjectURL(blob); render(true); }
+    catch(e){ toast('Couldn’t read that image. Try a JPG or PNG.',true); }
+  });
+  f.addEventListener('submit',async e=>{
+    e.preventDefault(); readAdvForm(); if(S.busy) return;
+    const d=S.draft; const name=d.name.trim().replace(/\s+/g,' ');
+    if(!name){ toast('Enter the name.',true); $('#a-name').focus(); return; }
+    S.busy=true; const btn=$('#saveBtn'); if(btn){btn.disabled=true;btn.textContent='Saving…';}
+    const mid=id||newId(); const old=id?S.advisors.get(id):null;
+    try{
+      let photo=d.photo||null;
+      if(d.photoBlob&&S.assets){ const up=await S.assets.upload(d.photoBlob,{type:'image/jpeg'}); photo=up.id; }
+      const body={advisor:true,name,advRole:d.advRole==='Mentor'?'Mentor':'Advisor',designation:d.designation.trim().replace(/\s+/g,' '),photo:photo||null,updatedAt:new Date().toISOString()};
+      if(id){ await S.db.collection('members').doc(mid).update(body); }
+      else { body.createdAt=new Date().toISOString(); await S.db.collection('members').doc(mid).set(body); }
+      if(old&&old.photo&&old.photo!==photo&&S.assets){ S.assets.delete(old.photo).catch(()=>{}); }
+      S.busy=false; S.draft=null; toast(id?'Saved':name+' added'); go('advisors');
+    }catch(err){ S.busy=false; if(btn){btn.disabled=false;btn.textContent=id?'Save changes':'Add';} toast(errMsg(err),true); }
+  });
+  const ask=$('#rmAsk'); if(ask) ask.addEventListener('click',()=>{readAdvForm();S.confirmRemove=true;render(true);});
+  const no=$('#rmCancel'); if(no) no.addEventListener('click',()=>{readAdvForm();S.confirmRemove=false;render(true);});
+  const yes=$('#rmYes'); if(yes) yes.addEventListener('click',async()=>{
+    if(S.busy) return; S.busy=true; yes.disabled=true; yes.textContent='Removing…';
+    const old=S.advisors.get(id);
+    try{ await S.db.collection('members').doc(id).delete(); if(old&&old.photo&&S.assets) S.assets.delete(old.photo).catch(()=>{}); S.busy=false; S.draft=null; S.confirmRemove=false; toast('Removed'); go('advisors'); }
+    catch(err){ S.busy=false; yes.disabled=false; yes.textContent='Yes, remove'; toast(errMsg(err),true); }
+  });
+}
+
 function vMembers(cat){
   const gate=dataGate();
   const ms=membersArr().sort(byName), ss=sessionsArr();
   const counts={};CAT_KEYS.forEach(k=>counts[k]=ms.filter(m=>catOf(m)===k).length);
-  let h='<section class="wrap section"><div class="sec-head"><div><p class="eyebrow">'+(cat?'Category '+cat:'Roster')+'</p><h2>'+(cat?esc(CATS.find(c=>c.k===cat).title+' · '+CATS.find(c=>c.k===cat).tag):'All members by category')+'</h2></div>'+'<span style="display:flex;gap:8px;flex-wrap:wrap">'+'<button class="btn ghost sm" type="button" data-act="print-list" data-cat="'+esc(cat||'')+'"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9V3h12v6"/><rect x="3" y="9" width="18" height="8" rx="2"/><path d="M6 14h12v7H6z"/></svg>Print / PDF</button>'+(S.canWrite?'<a class="btn primary sm" href="#add">'+ICON.plus+'Add member</a>':'')+'</span></div>';
+  let h='<section class="wrap section"><div class="sec-head"><div><p class="eyebrow">'+(cat?'Category '+cat:'Roster')+'</p><h2>'+(cat?esc(CATS.find(c=>c.k===cat).title+' · '+CATS.find(c=>c.k===cat).tag):'All members by category')+'</h2></div>'+'<span style="display:flex;gap:8px;flex-wrap:wrap">'+'<a class="btn ghost sm" href="#advisors">Advisors &amp; Mentors</a><button class="btn ghost sm" type="button" data-act="print-list" data-cat="'+esc(cat||'')+'"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9V3h12v6"/><rect x="3" y="9" width="18" height="8" rx="2"/><path d="M6 14h12v7H6z"/></svg>Print / PDF</button>'+(S.canWrite?'<a class="btn primary sm" href="#add">'+ICON.plus+'Add member</a>':'')+'</span></div>';
   h+='<div class="filters" style="margin-bottom:16px"><a href="#members" aria-current="'+(!cat)+'">All <span class="n num">'+ms.length+'</span></a>'+CATS.map(c=>'<a href="#cat-'+c.k+'" aria-current="'+(cat===c.k)+'">'+c.k+' <span class="n num">'+counts[c.k]+'</span></a>').join('')+'</div>';
   if(gate) return h+'</section>'+gate;
   const groups=cat?[CATS.find(c=>c.k===cat)]:CATS;
@@ -1398,6 +1495,7 @@ document.getElementById('view').addEventListener('click',e=>{const b=e.target.cl
 function bindView(r){
   if(r.v==='access') bindAccess();
   if(r.v==='add'||r.v==='edit') bindForm(r.id||null);
+  if(r.v==='advform') bindAdvForm(r.id||null);
   if(r.v==='attendance'){
     const f=$('#newSess'); if(f) f.addEventListener('submit',e=>{e.preventDefault();const v=$('#s-date').value||todayStr();go('session-'+v);});
   }
@@ -1546,7 +1644,7 @@ let slowT=setTimeout(()=>{ if(!(S.got.m&&S.got.s)&&S.status==='connecting'){S.st
   window.__fbAccessChanged=async()=>{try{S.canWrite=!!(await user.can('data.write'));}catch(e){}render(true);};
   const onErr=e=>{ clearTimeout(slowT); if(e&&e.code==='revoked'){S.canWrite=false;} S.status='error'; render(true); };
   const settle=snap=>{ if(!snap.metadata.fromCache&&S.got.m&&S.got.s){ clearTimeout(slowT); if(S.status!=='error') S.status='ready'; } };
-  db.collection('members').onSnapshot(snap=>{ const m=new Map(); snap.docs.forEach(d=>{const v=d.data(); if(v) m.set(d.id,v);}); S.members=m; S.got.m=true; settle(snap); render(); if(!resEl.hidden) doSearch(); },onErr);
+  db.collection('members').onSnapshot(snap=>{ const m=new Map(); snap.docs.forEach(d=>{const v=d.data(); if(v) m.set(d.id,v);}); const mm=new Map(), aa=new Map(); m.forEach((v,k)=>{ if(v&&v.advisor===true) aa.set(k,v); else mm.set(k,v); }); S.members=mm; S.advisors=aa; S.got.m=true; settle(snap); render(); if(!resEl.hidden) doSearch(); },onErr);
   db.collection('sessions').onSnapshot(snap=>{ const m=new Map(); snap.docs.forEach(d=>{const v=d.data(); if(v) m.set(d.id,v);}); S.sessions=m; S.got.s=true; settle(snap); render(); },onErr);
 })();
 
